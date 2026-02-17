@@ -1,0 +1,230 @@
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local lp = Players.LocalPlayer
+local pg = lp:WaitForChild("PlayerGui")
+local tradeGui1 = pg:WaitForChild("TradeRequest")
+local main1 = tradeGui1:WaitForChild("Main")
+local currency1 = main1:WaitForChild("Currency")
+local coins1 = currency1:WaitForChild("Coins")
+local amountLabel1 = coins1:WaitForChild("Amount")
+
+local amountLabel2
+pcall(function()
+    local tradeGui2 = pg:WaitForChild("Trade")
+    local main2 = tradeGui2:WaitForChild("Main")
+    local currency2 = main2:WaitForChild("Currency")
+    local coins2 = currency2:WaitForChild("Coins")
+    amountLabel2 = coins2:WaitForChild("Amount")
+end)
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "TokenDuperGui"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = pg
+
+local frame = Instance.new("Frame")
+frame.Name = "MainFrame"
+frame.Size = UDim2.new(0, 280, 0, 130)
+frame.AnchorPoint = Vector2.new(0.5, 0.5)
+frame.Position = UDim2.new(0.5, 0, 0.5, 0)
+frame.BackgroundColor3 = Color3.fromRGB(18, 22, 40)
+frame.BorderSizePixel = 0
+frame.Parent = screenGui
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 14)
+corner.Parent = frame
+
+local stroke = Instance.new("UIStroke")
+stroke.Thickness = 2
+stroke.Transparency = 0.2
+stroke.Parent = frame
+
+local gradient = Instance.new("UIGradient")
+gradient.Rotation = 45
+gradient.Color = ColorSequence.new(
+    Color3.fromRGB(35, 40, 75),
+    Color3.fromRGB(10, 12, 30)
+)
+gradient.Parent = frame
+
+local bigTitle = Instance.new("TextLabel")
+bigTitle.Size = UDim2.new(1, -20, 0, 32)
+bigTitle.Position = UDim2.new(0, 10, 0, 10)
+bigTitle.BackgroundTransparency = 1
+bigTitle.Font = Enum.Font.GothamBold
+bigTitle.TextSize = 20
+bigTitle.Text = "Blade Ball - Token Duper"
+bigTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
+bigTitle.TextXAlignment = Enum.TextXAlignment.Center
+bigTitle.Parent = frame
+
+local smallTitle = Instance.new("TextLabel")
+smallTitle.Size = UDim2.new(1, -20, 0, 18)
+smallTitle.Position = UDim2.new(0, 10, 0, 44)
+smallTitle.BackgroundTransparency = 1
+smallTitle.Font = Enum.Font.GothamSemibold
+smallTitle.TextSize = 12
+smallTitle.Text = "Made by MozilOnTop"
+smallTitle.TextColor3 = Color3.fromRGB(160, 170, 200)
+smallTitle.TextXAlignment = Enum.TextXAlignment.Center
+smallTitle.Parent = frame
+
+local dupeBtn = Instance.new("TextButton")
+dupeBtn.Size = UDim2.new(0, 210, 0, 36)
+dupeBtn.Position = UDim2.new(0.5, -105, 1, -50)
+dupeBtn.BackgroundColor3 = Color3.fromRGB(35, 180, 120)
+dupeBtn.AutoButtonColor = true
+dupeBtn.Font = Enum.Font.GothamBold
+dupeBtn.TextSize = 16
+dupeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+dupeBtn.Text = "Start / Resume"
+dupeBtn.Parent = frame
+
+local btnCorner = Instance.new("UICorner")
+btnCorner.CornerRadius = UDim.new(0, 10)
+btnCorner.Parent = dupeBtn
+
+do
+    local dragging, dragStart, startPos
+
+    local function update(input)
+        local delta = input.Position - dragStart
+        frame.Position = UDim2.new(
+            startPos.X.Scale,
+            startPos.X.Offset + delta.X,
+            startPos.Y.Scale,
+            startPos.Y.Offset + delta.Y
+        )
+    end
+
+    frame.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            dragStart = input.Position
+            startPos = frame.Position
+
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then
+                    dragging = false
+                end
+            end)
+        end
+    end)
+
+    UIS.InputChanged:Connect(function(input)
+        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement
+            or input.UserInputType == Enum.UserInputType.Touch) then
+            update(input)
+        end
+    end)
+end
+
+local TARGET = 1_000_000
+local STEP = 100
+local INTERVAL = 0.01
+
+local running = false
+local finished = false
+local dupeThread
+
+local function formatNumber(n)
+    n = math.floor(n)
+    local s = tostring(n)
+    while true do
+        local new, k = s:gsub("^(-?%d+)(%d%d%d)", "%1,%2")
+        s = new
+        if k == 0 then break end
+    end
+    return s
+end
+
+local function getCurrentAmount()
+    local label = amountLabel1
+    local raw = tostring(label.Text or label.ContentText or "")
+    local digits = raw:gsub("[^%d]", "")
+    local num = tonumber(digits) or 0
+    return num
+end
+
+local function applyToLabel(label, formatted)
+    if not label then return end
+    local raw = tostring(label.Text or label.ContentText or "")
+    local newText
+    if raw:find("%d") then
+        newText = raw:gsub("%d[%d,%.]*", formatted, 1)
+    else
+        newText = formatted
+    end
+    label.Text = newText
+    pcall(function()
+        label.ContentText = newText
+    end)
+end
+
+local function setAmount(value)
+    local formatted = formatNumber(value)
+    applyToLabel(amountLabel1, formatted)
+    applyToLabel(amountLabel2, formatted)
+end
+
+local function updateButton()
+    if finished then
+        dupeBtn.Text = "Maxed: 1,000,000"
+        dupeBtn.BackgroundColor3 = Color3.fromRGB(90, 90, 90)
+        dupeBtn.AutoButtonColor = false
+        dupeBtn.Active = false
+        return
+    end
+
+    dupeBtn.AutoButtonColor = true
+    dupeBtn.Active = true
+
+    if running then
+        dupeBtn.Text = "Stop Dupe"
+        dupeBtn.BackgroundColor3 = Color3.fromRGB(230, 70, 80)
+    else
+        dupeBtn.Text = "Start / Resume"
+        dupeBtn.BackgroundColor3 = Color3.fromRGB(35, 180, 120)
+    end
+end
+
+setAmount(getCurrentAmount())
+updateButton()
+
+local function dupeLoop()
+    while not finished do
+        if running then
+            local current = getCurrentAmount()
+            if current >= TARGET then
+                finished = true
+                setAmount(TARGET)
+                break
+            end
+
+            local nextVal = math.min(current + STEP, TARGET)
+            setAmount(nextVal)
+
+            if nextVal >= TARGET then
+                finished = true
+                break
+            end
+
+            task.wait(INTERVAL)
+        else
+            task.wait(0.05)
+        end
+    end
+    running = false
+    updateButton()
+end
+
+dupeBtn.MouseButton1Click:Connect(function()
+    if finished then return end
+    running = not running
+    updateButton()
+    if running and (not dupeThread or coroutine.status(dupeThread) == "dead") then
+        dupeThread = task.spawn(dupeLoop)
+    end
+end)
